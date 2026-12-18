@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>WA Sticker Studio — Offline 512×512 Converter</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE RESET (High-Contrast Dark Slate & Electric Cyan)
+       Zero external fonts, zero heavy backdrop-filters for 60fps on low-spec GPUs
+       ========================================================================== */
+    :root {
+      --bg-base: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-elevated: #273549;
+      --bg-input: #0b1120;
+      --border-subtle: #334155;
+      --border-strong: #475569;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #06b6d4;
+      --accent-cyan-hover: #22d3ee;
+      --accent-cyan-dim: rgba(6, 182, 212, 0.14);
+      --status-ok: #10b981;
+      --status-ok-dim: rgba(16, 185, 129, 0.14);
+      --status-warn: #f59e0b;
+      --status-warn-dim: rgba(245, 158, 11, 0.14);
+      --status-err: #ef4444;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 76px; /* Space for mobile sticky action bar */
+    }
+
+    @media (min-width: 900px) {
+      body {
+        padding-bottom: 24px;
+      }
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: none;
+      touch-action: manipulation;
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. TOP HEADER BAR
+       ========================================================================== */
+    .app-header {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      background-color: var(--accent-cyan-dim);
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-spec {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--accent-cyan);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .offline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background-color: var(--status-ok-dim);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--status-ok);
+    }
+
+    .offline-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--status-ok);
+    }
+
+    .btn-secondary {
+      min-height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--border-strong);
+      background-color: #324259;
+    }
+
+    .btn-danger:hover {
+      border-color: var(--status-err);
+      color: #fca5a5;
+    }
+
+    .btn-primary {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      background-color: var(--accent-cyan);
+      color: #042f2e;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background-color 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-cyan-hover);
+    }
+
+    /* ==========================================================================
+       3. RESPONSIVE WORKSPACE LAYOUT
+       Mobile (< 900px): 1-Column Stack | Desktop (>= 900px): 2-Column Split
+       ========================================================================== */
+    .workspace {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (min-width: 900px) {
+      .workspace {
+        padding: 20px 24px;
+        grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+        gap: 20px;
+      }
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       4. DROPZONE & FILE INPUT
+       ========================================================================== */
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-panel);
+      padding: 18px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      cursor: pointer;
+      min-height: 76px;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-visible,
+    .dropzone.drag-active {
+      border-color: var(--accent-cyan);
+      background-color: #162238;
+      outline: none;
+    }
+
+    .dropzone-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dropzone-text {
+      text-align: left;
+    }
+
+    .dropzone-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .dropzone-title span {
+      color: var(--accent-cyan);
+      text-decoration: underline;
+    }
+
+    .dropzone-hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* ==========================================================================
+       5. LIVE 512x512 PREVIEW CANVAS STAGE
+       ========================================================================== */
+    .file-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .active-filename {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .size-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .size-badge.ok {
+      background-color: var(--status-ok-dim);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--status-ok);
+    }
+
+    .size-badge.warn {
+      background-color: var(--status-warn-dim);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: var(--status-warn);
+    }
+
+    .size-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: currentColor;
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+      background-color: #0b1120;
+      background-image:
+        linear-gradient(45deg, #172033 25%, transparent 25%),
+        linear-gradient(-45deg, #172033 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #172033 75%),
+        linear-gradient(-45deg, transparent 75%, #172033 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .canvas-stage.pannable {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .canvas-stage.pannable:active {
+      cursor: grabbing;
+    }
+
+    #previewCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .empty-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: var(--bg-input);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      gap: 8px;
+    }
+
+    .empty-overlay p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      max-width: 260px;
+    }
+
+    .preview-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .spec-readout {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .spec-readout strong {
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       6. BATCH QUEUE THUMBNAIL STRIP
+       ========================================================================== */
+    .queue-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 10px;
+      max-height: 240px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .queue-card {
+      position: relative;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .queue-card.active {
+      border-color: var(--accent-cyan);
+      background-color: var(--accent-cyan-dim);
+    }
+
+    .queue-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      overflow: hidden;
+      background-color: #060913;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .queue-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .queue-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background-color: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .queue-remove-btn:hover {
+      background-color: var(--status-err);
+      border-color: var(--status-err);
+    }
+
+    .queue-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .queue-name {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .queue-dl-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .queue-dl-btn:hover {
+      background-color: var(--bg-elevated);
+    }
+
+    /* ==========================================================================
+       7. CONTROLS PANEL (44px+ Touch Targets for Mobile Ergonomics)
+       ========================================================================== */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 480px) {
+      .mode-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .option-card {
+      min-height: 56px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .option-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .option-card.active {
+      background-color: var(--accent-cyan-dim);
+      border-color: var(--accent-cyan);
+    }
+
+    .option-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .option-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .option-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background-color: var(--accent-cyan);
+      color: #042f2e;
+    }
+
+    .option-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    .sub-controls {
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    .control-label {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .control-value {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--accent-cyan);
+    }
+
+    /* Thumb-friendly Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 36px; /* Large touch hit-area */
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--accent-cyan);
+      border: 2px solid #0f172a;
+      margin-top: -9px;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--accent-cyan);
+      border: 2px solid #0f172a;
+    }
+
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .swatch-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .swatch-black { background-color: #000000; color: #ffffff; }
+    .swatch-white { background-color: #ffffff; color: #000000; }
+    .swatch-auto { background-color: var(--bg-elevated); color: var(--text-primary); }
+
+    input[type="color"] {
+      width: 44px;
+      height: 44px;
+      padding: 2px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-input);
+      cursor: pointer;
+    }
+
+    .format-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .link-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-cyan);
+      text-decoration: underline;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* ==========================================================================
+       8. MOBILE STICKY BOTTOM ACTION BAR (< 900px) & TOAST
+       ========================================================================== */
+    .mobile-sticky-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background-color: var(--bg-panel);
+      border-top: 1px solid var(--border-strong);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mobile-sticky-bar .btn-secondary,
+    .mobile-sticky-bar .btn-primary {
+      flex: 1;
+      min-height: 44px;
+    }
+
+    @media (min-width: 900px) {
+      .mobile-sticky-bar {
+        display: none;
+      }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 74px;
+      right: 16px;
+      z-index: 50;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--accent-cyan);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (min-width: 900px) {
+      .toast {
+        bottom: 20px;
+      }
+    }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+            <circle cx="9" cy="9" r="1" fill="currentColor" />
+            <circle cx="15" cy="9" r="1" fill="currentColor" />
+          </svg>
+        </div>
+        <h1 class="brand-title">
+          WA Sticker Studio
+          <span class="pill-spec">512×512</span>
+        </h1>
+      </div>
+
+      <div class="header-actions">
+        <div id="offlineBadge" class="offline-pill" title="Works 100% locally without internet">
+          <span class="offline-dot"></span>
+          <span id="offlineLabel">Offline Ready</span>
+        </div>
+
+        <button type="button" id="clearAllBtn" class="btn-secondary btn-danger hidden">
+          Clear
+        </button>
+
+        <button type="button" id="downloadAllBtn" class="btn-primary" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          <span id="downloadAllLabel">Download ZIP</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite">
+    <span id="toastDot" class="offline-dot"></span>
+    <span id="toastMsg">Ready</span>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+
+    <!-- Left Column: Dropzone, Live Canvas & Batch Queue -->
+    <div class="col-stack">
+
+      <!-- Dropzone -->
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload or paste photos">
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple class="hidden" />
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L8 8m4-4l4 4M4 20h16" />
+          </svg>
+        </div>
+        <div class="dropzone-text">
+          <p class="dropzone-title">Drop photos, paste (Ctrl+V), or <span>browse files</span></p>
+          <p class="dropzone-hint">Single or batch JPG, PNG, WEBP • Exact 512×512 without distortion</p>
+        </div>
+      </div>
+
+      <!-- Live Preview Panel -->
+      <section class="panel" aria-label="Live 512 by 512 sticker preview">
+        <div class="file-meta-row">
+          <div>
+            <span class="section-title">Live 512×512 Preview</span>
+            <div id="activeFileName" class="active-filename">No photo selected</div>
+          </div>
+
+          <div id="sizeBadge" class="size-badge">
+            <span class="size-dot"></span>
+            <span id="sizeText">— KB</span>
+            <span id="sizeStatus"></span>
+          </div>
+        </div>
+
+        <div id="canvasStage" class="canvas-stage">
+          <canvas id="previewCanvas" width="512" height="512"></canvas>
+
+          <div id="emptyPreviewState" class="empty-overlay">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path d="M21 15l-5-5L5 21" />
+            </svg>
+            <p>Load one or more photos above to preview and export WhatsApp stickers offline.</p>
+          </div>
+        </div>
+
+        <div class="preview-footer">
+          <div class="spec-readout">
+            Output: <strong>512 × 512 px</strong> • <strong id="metaFormat">WEBP</strong>
+          </div>
+          <button type="button" id="downloadSingleBtn" class="btn-primary" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Download Sticker
+          </button>
+        </div>
+      </section>
+
+      <!-- Batch Queue -->
+      <section id="queueSection" class="panel hidden" aria-label="Batch image queue">
+        <div class="section-header">
+          <span class="section-title">Batch Queue (<span id="queueCount">0</span>)</span>
+          <span class="section-sub">Tap to inspect • Arrow keys switch</span>
+        </div>
+        <div id="queueList" class="queue-grid"></div>
+      </section>
+
+    </div>
+
+    <!-- Right Column: Controls -->
+    <aside class="col-stack">
+
+      <!-- 1. Adaptation Mode -->
+      <section class="panel">
+        <div>
+          <h2 class="section-title">1. Adaptation Mode</h2>
+          <p class="section-sub">Preserve full photo or frame 1:1 inside 512×512</p>
+        </div>
+
+        <div class="mode-grid" id="modeSelector">
+          <button type="button" data-mode="blur" class="option-card active">
+            <div class="option-card-top">
+              <span class="option-title">Smart Blurred Fill</span>
+              <span class="option-tag">DEFAULT</span>
+            </div>
+            <span class="option-desc">Full photo centered + blurred background bars</span>
+          </button>
+
+          <button type="button" data-mode="solid" class="option-card">
+            <div class="option-card-top">
+              <span class="option-title">Solid Color Fill</span>
+            </div>
+            <span class="option-desc">Full photo centered + solid edge fill</span>
+          </button>
+
+          <button type="button" data-mode="transparent" class="option-card">
+            <div class="option-card-top">
+              <span class="option-title">Transparent Fill</span>
+            </div>
+            <span class="option-desc">Full photo centered + alpha transparent edges</span>
+          </button>
+
+          <button type="button" data-mode="crop" class="option-card">
+            <div class="option-card-top">
+              <span class="option-title">1:1 Center Crop</span>
+            </div>
+            <span class="option-desc">Edge-to-edge fill with drag or X/Y pan</span>
+          </button>
+        </div>
+
+        <!-- Blur Slider -->
+        <div id="ctrlBlur" class="sub-controls">
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="blurSlider" class="control-label">Background Blur Radius</label>
+              <span id="blurVal" class="control-value">28 px</span>
+            </div>
+            <input id="blurSlider" type="range" min="4" max="60" value="28" />
+          </div>
+        </div>
+
+        <!-- Solid Color Controls -->
+        <div id="ctrlSolid" class="sub-controls hidden">
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="control-label">Fill Color Swatches</span>
+            </div>
+            <div class="swatch-row">
+              <button type="button" id="presetBlack" class="swatch-btn swatch-black" title="Pure Black">Black</button>
+              <button type="button" id="presetWhite" class="swatch-btn swatch-white" title="Pure White">White</button>
+              <button type="button" id="presetDominant" class="swatch-btn swatch-auto" title="Sample edge color">Auto-Dominant</button>
+              <input id="colorPicker" type="color" value="#0f172a" aria-label="Custom solid background color" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 1:1 Center Crop Pan Controls -->
+        <div id="ctrlCrop" class="sub-controls hidden">
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="offsetXSlider" class="control-label">Horizontal Pan (X)</label>
+              <span id="offsetXVal" class="control-value">0%</span>
+            </div>
+            <input id="offsetXSlider" type="range" min="-100" max="100" value="0" />
+          </div>
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="offsetYSlider" class="control-label">Vertical Pan (Y)</label>
+              <span id="offsetYVal" class="control-value">0%</span>
+            </div>
+            <input id="offsetYSlider" type="range" min="-100" max="100" value="0" />
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="section-sub">Tip: Drag directly on preview</span>
+            <button type="button" id="resetCropBtn" class="link-btn">Reset Center</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Framing & Geometry -->
+      <section class="panel">
+        <h2 class="section-title">2. Framing & Geometry</h2>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="paddingSlider" class="control-label">Inner Margin / Padding</label>
+            <span id="paddingVal" class="control-value">0%</span>
+          </div>
+          <input id="paddingSlider" type="range" min="0" max="15" step="1" value="0" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="radiusSlider" class="control-label">Photo Corner Radius</label>
+            <span id="radiusVal" class="control-value">0 px</span>
+          </div>
+          <input id="radiusSlider" type="range" min="0" max="128" step="2" value="0" />
+        </div>
+      </section>
+
+      <!-- 3. Export Format & WhatsApp Size Optimizer -->
+      <section class="panel">
+        <div class="section-header">
+          <h2 class="section-title">3. Export Format</h2>
+          <span class="section-sub">WA Limit: ≤ 100 KB</span>
+        </div>
+
+        <div class="format-grid">
+          <button type="button" data-format="image/webp" class="option-card fmt-btn active">
+            <div class="option-card-top">
+              <span class="option-title">WEBP</span>
+              <span class="option-tag">BEST</span>
+            </div>
+            <span class="option-desc">Native sticker format + small KB</span>
+          </button>
+
+          <button type="button" data-format="image/png" class="option-card fmt-btn">
+            <div class="option-card-top">
+              <span class="option-title">PNG</span>
+            </div>
+            <span class="option-desc">Lossless 32-bit RGBA</span>
+          </button>
+        </div>
+
+        <div id="ctrlQuality" class="sub-controls">
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="qualitySlider" class="control-label">WEBP Compression Quality</label>
+              <span id="qualityVal" class="control-value">85%</span>
+            </div>
+            <input id="qualitySlider" type="range" min="10" max="100" step="1" value="85" />
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="section-sub">Auto-adjusts quality to fit 100 KB</span>
+            <button type="button" id="autoOptimizeBtn" class="btn-secondary">
+              Auto-Fit ≤ 100 KB
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- Mobile Sticky Bottom Primary Action Bar (< 900px) -->
+  <div class="mobile-sticky-bar">
+    <button type="button" id="mobileAutoFitBtn" class="btn-secondary" disabled>
+      Auto-Fit ≤ 100 KB
+    </button>
+    <button type="button" id="mobileDownloadBtn" class="btn-primary" disabled>
+      Download Sticker
+    </button>
+  </div>
+
+  <script>
+    /**
+     * WA Sticker Studio — 100% Offline-First, Zero-Dependency PWA
+     * Includes embedded Pure-JS STORE ZIP Builder, Inline Manifest & Service Worker.
+     */
+    (() => {
+      const STICKER_SIZE = 512;
+      const WA_MAX_BYTES = 100 * 1024; // 100 KB WhatsApp static sticker ceiling
+
+      /* ========================================================================
+         A. EMBEDDED WEB APP MANIFEST & SERVICE WORKER (Offline PWA Support)
+         ======================================================================== */
+      function initOfflinePWA() {
+        try {
+          const iconSvg = encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+              <rect width="512" height="512" rx="96" fill="#0f172a"/>
+              <rect x="48" y="48" width="416" height="416" rx="72" fill="#1e293b" stroke="#06b6d4" stroke-width="20"/>
+              <path d="M168 300s32 44 88 44 88-44 88-44" fill="none" stroke="#06b6d4" stroke-width="24" stroke-linecap="round"/>
+              <circle cx="192" cy="196" r="22" fill="#06b6d4"/>
+              <circle cx="320" cy="196" r="22" fill="#06b6d4"/>
+            </svg>`
+          );
+
+          const manifestObj = {
+            name: 'WA Sticker Studio',
+            short_name: 'WA Stickers',
+            description: 'Offline 512x512 WhatsApp Sticker Converter',
+            start_url: location.href,
+            display: 'standalone',
+            background_color: '#0f172a',
+            theme_color: '#0f172a',
+            icons: [
+              {
+                src: `data:image/svg+xml,${iconSvg}`,
+                sizes: '512x512',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+              }
+            ]
+          };
+
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const linkEl = document.createElement('link');
+          linkEl.rel = 'manifest';
+          linkEl.href = manifestUrl;
+          document.head.appendChild(linkEl);
+        } catch (_) {
+          // Safe ignore on restricted webviews
+        }
+
+        // Register inline Blob Service Worker when served via http/https
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+          try {
+            const swCode = `
+              const CACHE_NAME = 'wa-sticker-studio-v1';
+              self.addEventListener('install', (event) => {
+                self.skipWaiting();
+                event.waitUntil(
+                  caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+                );
+              });
+              self.addEventListener('activate', (event) => {
+                event.waitUntil(self.clients.claim());
+              });
+              self.addEventListener('fetch', (event) => {
+                if (event.request.method !== 'GET') return;
+                event.respondWith(
+                  caches.match(event.request).then((cached) => {
+                    return cached || fetch(event.request).then((response) => {
+                      const copy = response.clone();
+                      caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                      return response;
+                    }).catch(() => cached);
+                  })
+                );
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).catch(() => {});
+          } catch (_) {
+            // Blob SW may be restricted on some origins; app remains 100% local in-memory
+          }
+        }
+      }
+
+      /* ========================================================================
+         B. ZERO-DEPENDENCY PURE-JS ZIP ENCODER (STORE Mode + IEEE 802.3 CRC32)
+         ======================================================================== */
+      const CRC32_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+          }
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function computeCRC32(uint8Arr) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < uint8Arr.length; i++) {
+          crc = CRC32_TABLE[(crc ^ uint8Arr[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function getDosDateTime(date = new Date()) {
+        const year = Math.max(1980, date.getFullYear());
+        const dosDate = ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+        const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+        return { dosDate, dosTime };
+      }
+
+      /**
+       * Builds a valid uncompressed (STORE) .zip Blob from an array of { name: string, data: Uint8Array }
+       */
+      function createZipBlob(files) {
+        const encoder = new TextEncoder();
+        const { dosDate, dosTime } = getDosDateTime();
+        const localChunks = [];
+        const centralChunks = [];
+        let offset = 0;
+
+        for (const file of files) {
+          const nameBytes = encoder.encode(file.name);
+          const dataBytes = file.data;
+          const crc = computeCRC32(dataBytes);
+          const size = dataBytes.length;
+
+          // 1. Local File Header (30 bytes + filename)
+          const localHeader = new ArrayBuffer(30 + nameBytes.length);
+          const lView = new DataView(localHeader);
+          lView.setUint32(0, 0x04034b50, true); // Local file header signature
+          lView.setUint16(4, 20, true);         // Version needed to extract (2.0)
+          lView.setUint16(6, 0x0800, true);     // General purpose bit flag (UTF-8 filename)
+          lView.setUint16(8, 0, true);          // Compression method: 0 = STORE
+          lView.setUint16(10, dosTime, true);
+          lView.setUint16(12, dosDate, true);
+          lView.setUint32(14, crc, true);
+          lView.setUint32(18, size, true);      // Compressed size
+          lView.setUint32(22, size, true);      // Uncompressed size
+          lView.setUint16(26, nameBytes.length, true);
+          lView.setUint16(28, 0, true);         // Extra field length
+          new Uint8Array(localHeader, 30).set(nameBytes);
+
+          localChunks.push(new Uint8Array(localHeader), dataBytes);
+
+          // 2. Central Directory File Header (46 bytes + filename)
+          const centralHeader = new ArrayBuffer(46 + nameBytes.length);
+          const cView = new DataView(centralHeader);
+          cView.setUint32(0, 0x02014b50, true); // Central directory signature
+          cView.setUint16(4, 20, true);         // Version made by
+          cView.setUint16(6, 20, true);         // Version needed to extract
+          cView.setUint16(8, 0x0800, true);     // UTF-8 flag
+          cView.setUint16(10, 0, true);         // Compression method: STORE
+          cView.setUint16(12, dosTime, true);
+          cView.setUint16(14, dosDate, true);
+          cView.setUint32(16, crc, true);
+          cView.setUint32(20, size, true);
+          cView.setUint32(24, size, true);
+          cView.setUint16(28, nameBytes.length, true);
+          cView.setUint16(30, 0, true);         // Extra field length
+          cView.setUint16(32, 0, true);         // File comment length
+          cView.setUint16(34, 0, true);         // Disk number start
+          cView.setUint16(36, 0, true);         // Internal file attributes
+          cView.setUint32(38, 0, true);         // External file attributes
+          cView.setUint32(42, offset, true);    // Relative offset of local header
+          new Uint8Array(centralHeader, 46).set(nameBytes);
+
+          centralChunks.push(new Uint8Array(centralHeader));
+          offset += 30 + nameBytes.length + size;
+        }
+
+        const centralDirOffset = offset;
+        let centralDirSize = 0;
+        for (const chunk of centralChunks) {
+          centralDirSize += chunk.length;
+        }
+
+        // 3. End of Central Directory Record (22 bytes)
+        const eocd = new ArrayBuffer(22);
+        const eView = new DataView(eocd);
+        eView.setUint32(0, 0x06054b50, true);           // EOCD signature
+        eView.setUint16(4, 0, true);                    // Number of this disk
+        eView.setUint16(6, 0, true);                    // Disk where central directory starts
+        eView.setUint16(8, files.length, true);         // Number of central dir records on this disk
+        eView.setUint16(10, files.length, true);        // Total number of central dir records
+        eView.setUint32(12, centralDirSize, true);      // Size of central directory
+        eView.setUint32(16, centralDirOffset, true);    // Offset of start of central directory
+        eView.setUint16(20, 0, true);                   // Comment length
+
+        return new Blob([...localChunks, ...centralChunks, new Uint8Array(eocd)], {
+          type: 'application/zip'
+        });
+      }
+
+      /* ========================================================================
+         C. APPLICATION STATE & DOM REFERENCES
+         ======================================================================== */
+      const state = {
+        items: [],          // { id, name, img, thumbUrl, dominantColor }
+        activeIndex: -1,
+        mode: 'blur',       // 'blur' | 'solid' | 'transparent' | 'crop'
+        blurRadius: 28,
+        solidColor: '#0f172a',
+        offsetX: 0,         // -100..100
+        offsetY: 0,         // -100..100
+        paddingPct: 0,      // 0..15
+        cornerRadius: 0,    // 0..128
+        format: 'image/webp',
+        quality: 0.85,
+        latestBlob: null
+      };
+
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('fileInput');
+      const canvasStage = document.getElementById('canvasStage');
+      const previewCanvas = document.getElementById('previewCanvas');
+      const ctx = previewCanvas.getContext('2d', { alpha: true });
+      const emptyPreviewState = document.getElementById('emptyPreviewState');
+      const activeFileName = document.getElementById('activeFileName');
+
+      const sizeBadge = document.getElementById('sizeBadge');
+      const sizeText = document.getElementById('sizeText');
+      const sizeStatus = document.getElementById('sizeStatus');
+      const metaFormat = document.getElementById('metaFormat');
+
+      const queueSection = document.getElementById('queueSection');
+      const queueList = document.getElementById('queueList');
+      const queueCount = document.getElementById('queueCount');
+      const clearAllBtn = document.getElementById('clearAllBtn');
+      const downloadAllBtn = document.getElementById('downloadAllBtn');
+      const downloadAllLabel = document.getElementById('downloadAllLabel');
+      const downloadSingleBtn = document.getElementById('downloadSingleBtn');
+      const mobileDownloadBtn = document.getElementById('mobileDownloadBtn');
+      const mobileAutoFitBtn = document.getElementById('mobileAutoFitBtn');
+
+      const modeButtons = document.querySelectorAll('#modeSelector .option-card');
+      const fmtButtons = document.querySelectorAll('.fmt-btn');
+      const ctrlBlur = document.getElementById('ctrlBlur');
+      const ctrlSolid = document.getElementById('ctrlSolid');
+      const ctrlCrop = document.getElementById('ctrlCrop');
+      const ctrlQuality = document.getElementById('ctrlQuality');
+
+      const blurSlider = document.getElementById('blurSlider');
+      const blurVal = document.getElementById('blurVal');
+      const colorPicker = document.getElementById('colorPicker');
+      const presetBlack = document.getElementById('presetBlack');
+      const presetWhite = document.getElementById('presetWhite');
+      const presetDominant = document.getElementById('presetDominant');
+
+      const offsetXSlider = document.getElementById('offsetXSlider');
+      const offsetXVal = document.getElementById('offsetXVal');
+      const offsetYSlider = document.getElementById('offsetYSlider');
+      const offsetYVal = document.getElementById('offsetYVal');
+      const resetCropBtn = document.getElementById('resetCropBtn');
+
+      const paddingSlider = document.getElementById('paddingSlider');
+      const paddingVal = document.getElementById('paddingVal');
+      const radiusSlider = document.getElementById('radiusSlider');
+      const radiusVal = document.getElementById('radiusVal');
+
+      const qualitySlider = document.getElementById('qualitySlider');
+      const qualityVal = document.getElementById('qualityVal');
+      const autoOptimizeBtn = document.getElementById('autoOptimizeBtn');
+
+      /* ========================================================================
+         D. TOAST FEEDBACK & COLOR SAMPLING
+         ======================================================================== */
+      let toastTimer = null;
+      function showToast(message, isWarning = false) {
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMsg');
+        const toastDot = document.getElementById('toastDot');
+        toastMsg.textContent = message;
+        toastDot.style.backgroundColor = isWarning ? 'var(--status-warn)' : 'var(--status-ok)';
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2500);
+      }
+
+      /**
+       * Sample perimeter/edge pixels on a lightweight 16x16 grid for seamless dominant border color
+       */
+      function extractDominantColor(img) {
+        try {
+          const c = document.createElement('canvas');
+          c.width = 16;
+          c.height = 16;
+          const cCtx = c.getContext('2d');
+          cCtx.drawImage(img, 0, 0, 16, 16);
+          const data = cCtx.getImageData(0, 0, 16, 16).data;
+          let r = 0, g = 0, b = 0, count = 0;
+
+          for (let y = 0; y < 16; y++) {
+            for (let x = 0; x < 16; x++) {
+              // Weight outer border pixels higher for natural background extension
+              const isEdge = x === 0 || x === 15 || y === 0 || y === 15;
+              const weight = isEdge ? 3 : 1;
+              const idx = (y * 16 + x) * 4;
+              if (data[idx + 3] < 128) continue;
+              r += data[idx] * weight;
+              g += data[idx + 1] * weight;
+              b += data[idx + 2] * weight;
+              count += weight;
+            }
+          }
+          if (!count) return '#0f172a';
+          const hex = [r, g, b]
+            .map(v => Math.round(v / count).toString(16).padStart(2, '0'))
+            .join('');
+          return `#${hex}`;
+        } catch (_) {
+          return '#0f172a';
+        }
+      }
+
+      function traceRoundedRect(context, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        context.beginPath();
+        context.moveTo(x + radius, y);
+        context.arcTo(x + w, y, x + w, y + h, radius);
+        context.arcTo(x + w, y + h, x, y + h, radius);
+        context.arcTo(x, y + h, x, y, radius);
+        context.arcTo(x, y, x + w, y, radius);
+        context.closePath();
+      }
+
+      /* ========================================================================
+         E. DETERMINISTIC 512x512 CANVAS RENDERER
+         ======================================================================== */
+      function renderStickerToCanvas(targetCanvas, img, options = state) {
+        const c = targetCanvas.getContext('2d', { alpha: true });
+        const S = STICKER_SIZE;
+        c.clearRect(0, 0, S, S);
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = 'high';
+
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        if (!iw || !ih) return;
+
+        const padPx = Math.round((options.paddingPct / 100) * S);
+        const availW = S - padPx * 2;
+        const availH = S - padPx * 2;
+
+        if (options.mode === 'crop') {
+          const scale = Math.max(availW / iw, availH / ih);
+          const drawW = iw * scale;
+          const drawH = ih * scale;
+          const overflowX = drawW - availW;
+          const overflowY = drawH - availH;
+
+          const factorX = (options.offsetX + 100) / 200;
+          const factorY = (options.offsetY + 100) / 200;
+          const dx = padPx - overflowX * factorX;
+          const dy = padPx - overflowY * factorY;
+
+          c.save();
+          if (options.cornerRadius > 0 || padPx > 0) {
+            traceRoundedRect(c, padPx, padPx, availW, availH, options.cornerRadius);
+            c.clip();
+          }
+          c.drawImage(img, dx, dy, drawW, drawH);
+          c.restore();
+          return;
+        }
+
+        // Fit-Inside Modes ('blur', 'solid', 'transparent')
+        if (options.mode === 'blur') {
+          const bgScale = Math.max(S / iw, S / ih);
+          const bgW = iw * bgScale;
+          const bgH = ih * bgScale;
+          const bgX = (S - bgW) / 2;
+          const bgY = (S - bgH) / 2;
+          const bleed = options.blurRadius * 2;
+
+          c.save();
+          c.filter = `blur(${options.blurRadius}px)`;
+          c.drawImage(img, bgX - bleed, bgY - bleed, bgW + bleed * 2, bgH + bleed * 2);
+          c.restore();
+
+          c.fillStyle = 'rgba(0, 0, 0, 0.06)';
+          c.fillRect(0, 0, S, S);
+        } else if (options.mode === 'solid') {
+          c.fillStyle = options.solidColor;
+          c.fillRect(0, 0, S, S);
+        }
+
+        const fitScale = Math.min(availW / iw, availH / ih);
+        const fgW = Math.round(iw * fitScale);
+        const fgH = Math.round(ih * fitScale);
+        const fgX = Math.round((S - fgW) / 2);
+        const fgY = Math.round((S - fgH) / 2);
+
+        c.save();
+        if (options.cornerRadius > 0) {
+          traceRoundedRect(c, fgX, fgY, fgW, fgH, options.cornerRadius);
+          c.clip();
+        }
+        c.drawImage(img, fgX, fgY, fgW, fgH);
+        c.restore();
+      }
+
+      function canvasToBlob(canvas, mimeType, quality) {
+        return new Promise((resolve) => {
+          canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+        });
+      }
+
+      let renderToken = 0;
+      async function updatePreview() {
+        const currentToken = ++renderToken;
+        const hasItem = state.activeIndex >= 0 && Boolean(state.items[state.activeIndex]);
+
+        downloadSingleBtn.disabled = !hasItem;
+        mobileDownloadBtn.disabled = !hasItem;
+        mobileAutoFitBtn.disabled = !hasItem;
+
+        if (!hasItem) {
+          emptyPreviewState.classList.remove('hidden');
+          activeFileName.textContent = 'No photo selected';
+          sizeText.textContent = '— KB';
+          sizeStatus.textContent = '';
+          sizeBadge.className = 'size-badge';
+          state.latestBlob = null;
+          return;
+        }
+
+        const item = state.items[state.activeIndex];
+        emptyPreviewState.classList.add('hidden');
+        activeFileName.textContent = item.name;
+
+        renderStickerToCanvas(previewCanvas, item.img, state);
+
+        const blob = await canvasToBlob(previewCanvas, state.format, state.quality);
+        if (currentToken !== renderToken || !blob) return;
+
+        state.latestBlob = blob;
+        const kb = (blob.size / 1024).toFixed(1);
+        const isOk = blob.size <= WA_MAX_BYTES;
+
+        sizeText.textContent = `${kb} KB`;
+        sizeStatus.textContent = isOk ? 'OK ≤ 100KB' : 'OVER 100KB';
+        sizeBadge.className = `size-badge ${isOk ? 'ok' : 'warn'}`;
+      }
+
+      async function autoOptimizeQuality() {
+        if (state.activeIndex < 0) return;
+        if (state.format !== 'image/webp') {
+          setFormat('image/webp');
+        }
+
+        const item = state.items[state.activeIndex];
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = STICKER_SIZE;
+        offCanvas.height = STICKER_SIZE;
+        renderStickerToCanvas(offCanvas, item.img, state);
+
+        let low = 10;
+        let high = 100;
+        let bestQ = 50;
+
+        while (low <= high) {
+          const mid = Math.floor((low + high) / 2);
+          const blob = await canvasToBlob(offCanvas, 'image/webp', mid / 100);
+          if (blob && blob.size <= WA_MAX_BYTES) {
+            bestQ = mid;
+            low = mid + 1;
+          } else {
+            high = mid - 1;
+          }
+        }
+
+        qualitySlider.value = bestQ;
+        state.quality = bestQ / 100;
+        qualityVal.textContent = `${bestQ}%`;
+        await updatePreview();
+        showToast(`Fitted to ≤ 100 KB (Quality: ${bestQ}%)`);
+      }
+
+      /* ========================================================================
+         F. EXPORT & OFFLINE ZIP DOWNLOADS
+         ======================================================================== */
+      function getOutputFileName(originalName, index) {
+        const base = originalName.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || `sticker_${index + 1}`;
+        const ext = state.format === 'image/png' ? 'png' : 'webp';
+        return `${base}_512.${ext}`;
+      }
+
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function downloadItemByIndex(idx) {
+        const item = state.items[idx];
+        if (!item) return;
+
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = STICKER_SIZE;
+        offCanvas.height = STICKER_SIZE;
+        renderStickerToCanvas(offCanvas, item.img, state);
+
+        const blob = await canvasToBlob(offCanvas, state.format, state.quality);
+        if (!blob) return;
+        const outName = getOutputFileName(item.name, idx);
+        triggerBlobDownload(blob, outName);
+        showToast(`Saved ${outName}`);
+      }
+
+      async function downloadAllAsZip() {
+        if (!state.items.length) return;
+
+        downloadAllBtn.disabled = true;
+        const prevText = downloadAllLabel.textContent;
+        downloadAllLabel.textContent = 'Building ZIP...';
+
+        try {
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = STICKER_SIZE;
+          offCanvas.height = STICKER_SIZE;
+
+          const zipEntries = [];
+          const usedNames = new Set();
+
+          for (let i = 0; i < state.items.length; i++) {
+            const item = state.items[i];
+            renderStickerToCanvas(offCanvas, item.img, state);
+            const blob = await canvasToBlob(offCanvas, state.format, state.quality);
+            if (!blob) continue;
+
+            let filename = getOutputFileName(item.name, i);
+            if (usedNames.has(filename)) {
+              const ext = state.format === 'image/png' ? 'png' : 'webp';
+              filename = filename.replace(`.${ext}`, `_${i + 1}.${ext}`);
+            }
+            usedNames.add(filename);
+
+            const arrayBuf = await blob.arrayBuffer();
+            zipEntries.push({
+              name: filename,
+              data: new Uint8Array(arrayBuf)
+            });
+          }
+
+          const zipBlob = createZipBlob(zipEntries);
+          triggerBlobDownload(zipBlob, `whatsapp_stickers_512x512_${zipEntries.length}.zip`);
+          showToast(`Exported ${zipEntries.length} sticker(s) to ZIP`);
+        } catch (err) {
+          console.error(err);
+          showToast('Failed to build offline ZIP archive', true);
+        } finally {
+          downloadAllBtn.disabled = false;
+          downloadAllLabel.textContent = prevText;
+        }
+      }
+
+      /* ========================================================================
+         G. BATCH QUEUE MANAGEMENT
+         ======================================================================== */
+      function renderQueue() {
+        const count = state.items.length;
+        queueCount.textContent = count;
+
+        if (count === 0) {
+          queueSection.classList.add('hidden');
+          clearAllBtn.classList.add('hidden');
+          downloadAllBtn.disabled = true;
+          downloadAllLabel.textContent = 'Download ZIP';
+          return;
+        }
+
+        queueSection.classList.remove('hidden');
+        clearAllBtn.classList.remove('hidden');
+        downloadAllBtn.disabled = false;
+        downloadAllLabel.textContent = count === 1 ? 'Download ZIP (1)' : `Download ZIP (${count})`;
+
+        queueList.innerHTML = '';
+        state.items.forEach((item, idx) => {
+          const isActive = idx === state.activeIndex;
+          const card = document.createElement('div');
+          card.className = `queue-card ${isActive ? 'active' : ''}`;
+
+          card.innerHTML = `
+            <div class="queue-thumb-wrap">
+              <img src="${item.thumbUrl}" alt="${item.name}" loading="lazy" />
+              <button type="button" data-action="remove" class="queue-remove-btn" aria-label="Remove ${item.name}" title="Remove">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="queue-card-footer">
+              <span class="queue-name" title="${item.name}">${item.name}</span>
+              <button type="button" data-action="download" class="queue-dl-btn" aria-label="Download ${item.name}" title="Download">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                </svg>
+              </button>
+            </div>
+          `;
+
+          card.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (btn) {
+              e.stopPropagation();
+              if (btn.dataset.action === 'remove') removeQueueItem(idx);
+              if (btn.dataset.action === 'download') downloadItemByIndex(idx);
+              return;
+            }
+            selectQueueItem(idx);
+          });
+
+          queueList.appendChild(card);
+        });
+      }
+
+      function selectQueueItem(idx) {
+        if (idx < 0 || idx >= state.items.length) return;
+        state.activeIndex = idx;
+        renderQueue();
+        updatePreview();
+      }
+
+      function removeQueueItem(idx) {
+        const removed = state.items.splice(idx, 1)[0];
+        if (removed && removed.thumbUrl) URL.revokeObjectURL(removed.thumbUrl);
+        if (state.items.length === 0) {
+          state.activeIndex = -1;
+        } else if (state.activeIndex >= state.items.length) {
+          state.activeIndex = state.items.length - 1;
+        }
+        renderQueue();
+        updatePreview();
+      }
+
+      function clearQueue() {
+        state.items.forEach(item => {
+          if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+        });
+        state.items = [];
+        state.activeIndex = -1;
+        renderQueue();
+        updatePreview();
+        showToast('Queue cleared');
+      }
+
+      function handleFiles(fileList) {
+        const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+        if (!files.length) {
+          showToast('Please choose valid image files (JPG, PNG, WEBP)', true);
+          return;
+        }
+
+        let loadedCount = 0;
+        const firstNewIdx = state.items.length;
+
+        files.forEach((file) => {
+          const objectUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            const dominantColor = extractDominantColor(img);
+            state.items.push({
+              id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              name: file.name,
+              img,
+              thumbUrl: objectUrl,
+              dominantColor
+            });
+
+            loadedCount++;
+            if (loadedCount === files.length) {
+              if (state.activeIndex === -1 || files.length === 1) {
+                state.activeIndex = firstNewIdx;
+              }
+              if (state.items[state.activeIndex]) {
+                state.solidColor = state.items[state.activeIndex].dominantColor;
+                colorPicker.value = state.solidColor;
+              }
+              renderQueue();
+              updatePreview();
+              showToast(`Loaded ${files.length} photo${files.length > 1 ? 's' : ''}`);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            loadedCount++;
+          };
+          img.src = objectUrl;
+        });
+      }
+
+      /* ========================================================================
+         H. UI MODE SWITCHING, TOUCH/MOUSE PANNING & EVENT BINDINGS
+         ======================================================================== */
+      function setMode(newMode) {
+        state.mode = newMode;
+        modeButtons.forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mode === newMode);
+        });
+
+        ctrlBlur.classList.toggle('hidden', newMode !== 'blur');
+        ctrlSolid.classList.toggle('hidden', newMode !== 'solid');
+        ctrlCrop.classList.toggle('hidden', newMode !== 'crop');
+        canvasStage.classList.toggle('pannable', newMode === 'crop');
+
+        updatePreview();
+      }
+
+      function setFormat(newFormat) {
+        state.format = newFormat;
+        metaFormat.textContent = newFormat === 'image/png' ? 'PNG' : 'WEBP';
+
+        fmtButtons.forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.format === newFormat);
+        });
+
+        ctrlQuality.classList.toggle('hidden', newFormat !== 'image/webp');
+        updatePreview();
+      }
+
+      // Interactive Drag Panning on Canvas when in '1:1 Center Crop' mode
+      let isDraggingCrop = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let startOffsetX = 0;
+      let startOffsetY = 0;
+
+      canvasStage.addEventListener('pointerdown', (e) => {
+        if (state.mode !== 'crop' || state.activeIndex < 0) return;
+        isDraggingCrop = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        startOffsetX = state.offsetX;
+        startOffsetY = state.offsetY;
+        canvasStage.setPointerCapture(e.pointerId);
+      });
+
+      canvasStage.addEventListener('pointermove', (e) => {
+        if (!isDraggingCrop) return;
+        const rect = canvasStage.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        // Dragging right moves viewport left (negative offsetX) for natural tactile feel
+        const deltaXPct = ((e.clientX - dragStartX) / rect.width) * -200;
+        const deltaYPct = ((e.clientY - dragStartY) / rect.height) * -200;
+
+        state.offsetX = Math.max(-100, Math.min(100, Math.round(startOffsetX + deltaXPct)));
+        state.offsetY = Math.max(-100, Math.min(100, Math.round(startOffsetY + deltaYPct)));
+
+        offsetXSlider.value = state.offsetX;
+        offsetYSlider.value = state.offsetY;
+        offsetXVal.textContent = `${state.offsetX}%`;
+        offsetYVal.textContent = `${state.offsetY}%`;
+        updatePreview();
+      });
+
+      ['pointerup', 'pointercancel'].forEach(evt => {
+        canvasStage.addEventListener(evt, () => {
+          isDraggingCrop = false;
+        });
+      });
+
+      // Upload & Drag-and-Drop Events
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files?.length) {
+          handleFiles(e.target.files);
+          fileInput.value = '';
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('drag-active');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove('drag-active');
+        });
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) {
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+
+      // Clipboard Paste & Keyboard Navigation
+      window.addEventListener('paste', (e) => {
+        if (e.clipboardData?.files?.length) {
+          handleFiles(e.clipboardData.files);
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (state.items.length > 1) {
+          if (e.key === 'ArrowRight') {
+            selectQueueItem((state.activeIndex + 1) % state.items.length);
+          } else if (e.key === 'ArrowLeft') {
+            selectQueueItem((state.activeIndex - 1 + state.items.length) % state.items.length);
+          }
+        }
+      });
+
+      // Control Listeners
+      modeButtons.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+      fmtButtons.forEach(btn => btn.addEventListener('click', () => setFormat(btn.dataset.format)));
+
+      blurSlider.addEventListener('input', (e) => {
+        state.blurRadius = Number(e.target.value);
+        blurVal.textContent = `${state.blurRadius} px`;
+        updatePreview();
+      });
+
+      colorPicker.addEventListener('input', (e) => {
+        state.solidColor = e.target.value;
+        updatePreview();
+      });
+
+      presetBlack.addEventListener('click', () => {
+        state.solidColor = '#000000';
+        colorPicker.value = '#000000';
+        updatePreview();
+      });
+
+      presetWhite.addEventListener('click', () => {
+        state.solidColor = '#ffffff';
+        colorPicker.value = '#ffffff';
+        updatePreview();
+      });
+
+      presetDominant.addEventListener('click', () => {
+        const active = state.items[state.activeIndex];
+        if (!active) return;
+        state.solidColor = active.dominantColor;
+        colorPicker.value = active.dominantColor;
+        updatePreview();
+        showToast(`Sampled dominant color ${active.dominantColor.toUpperCase()}`);
+      });
+
+      offsetXSlider.addEventListener('input', (e) => {
+        state.offsetX = Number(e.target.value);
+        offsetXVal.textContent = `${state.offsetX}%`;
+        updatePreview();
+      });
+
+      offsetYSlider.addEventListener('input', (e) => {
+        state.offsetY = Number(e.target.value);
+        offsetYVal.textContent = `${state.offsetY}%`;
+        updatePreview();
+      });
+
+      resetCropBtn.addEventListener('click', () => {
+        state.offsetX = 0;
+        state.offsetY = 0;
+        offsetXSlider.value = 0;
+        offsetYSlider.value = 0;
+        offsetXVal.textContent = '0%';
+        offsetYVal.textContent = '0%';
+        updatePreview();
+      });
+
+      paddingSlider.addEventListener('input', (e) => {
+        state.paddingPct = Number(e.target.value);
+        paddingVal.textContent = `${state.paddingPct}%`;
+        updatePreview();
+      });
+
+      radiusSlider.addEventListener('input', (e) => {
+        state.cornerRadius = Number(e.target.value);
+        radiusVal.textContent = `${state.cornerRadius} px`;
+        updatePreview();
+      });
+
+      qualitySlider.addEventListener('input', (e) => {
+        const q = Number(e.target.value);
+        state.quality = q / 100;
+        qualityVal.textContent = `${q}%`;
+        updatePreview();
+      });
+
+      autoOptimizeBtn.addEventListener('click', autoOptimizeQuality);
+      mobileAutoFitBtn.addEventListener('click', autoOptimizeQuality);
+
+      downloadSingleBtn.addEventListener('click', () => {
+        if (state.activeIndex >= 0) downloadItemByIndex(state.activeIndex);
+      });
+
+      mobileDownloadBtn.addEventListener('click', () => {
+        if (state.activeIndex >= 0) downloadItemByIndex(state.activeIndex);
+      });
+
+      downloadAllBtn.addEventListener('click', downloadAllAsZip);
+      clearAllBtn.addEventListener('click', clearQueue);
+
+      // Initialize Offline PWA metadata & Service Worker
+      initOfflinePWA();
+    })();
+  </script>
+</body>
+</html>
